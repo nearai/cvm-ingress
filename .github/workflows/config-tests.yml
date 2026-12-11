@@ -20,3 +20,6 @@ jobs:
 
       - name: Run config/header tests
         run: ./tests/test-headers.sh
+
+      - name: Run renewal daemon tests
+        run: ./tests/test-renewal-daemon.sh

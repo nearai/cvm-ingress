@@ -93,6 +93,9 @@ setup_tls() {
 
 renewal_daemon() {
     local cert_before cert_after
+    # Set when the served certificate changed and nginx has not yet reloaded
+    # it; stays set across cycles until a reload succeeds.
+    local reload_pending=false
     log_info "Starting renewal daemon (interval: ${RENEWAL_INTERVAL}s)"
     while true; do
         sleep "$RENEWAL_INTERVAL"
@@ -115,7 +118,15 @@ renewal_daemon() {
             cert_after=$(sha256sum "/certs/$DOMAIN/fullchain.pem" 2>/dev/null) || cert_after=""
         fi
         if [[ -n "$cert_before" && -n "$cert_after" && "$cert_before" != "$cert_after" ]]; then
-            nginx -s reload 2>/dev/null && log_info "Nginx reloaded" || true
+            reload_pending=true
+        fi
+        if [[ "$reload_pending" == "true" ]]; then
+            if nginx -s reload 2>/dev/null; then
+                reload_pending=false
+                log_info "Nginx reloaded"
+            else
+                log_warn "Nginx reload failed; will retry next cycle"
+            fi
         fi
     done
 }
