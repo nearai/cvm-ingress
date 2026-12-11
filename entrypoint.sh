@@ -92,15 +92,29 @@ setup_tls() {
 }
 
 renewal_daemon() {
+    local cert_before cert_after
     log_info "Starting renewal daemon (interval: ${RENEWAL_INTERVAL}s)"
     while true; do
         sleep "$RENEWAL_INTERVAL"
         log_info "Renewal daemon: checking certificates..."
+        cert_before="missing"
+        if [[ -f "/certs/$DOMAIN/fullchain.pem" ]]; then
+            cert_before=$(sha256sum "/certs/$DOMAIN/fullchain.pem" 2>/dev/null) || cert_before=""
+        fi
         if acquire_lock; then
+            pull_certs || true
             renew_certs || log_error "Certificate renewal failed"
             push_certs || log_error "Failed to push certs to S3"
-            export_certs
+            export_certs || log_error "Failed to export certificates"
             release_lock || log_warn "Failed to release lock"
+        else
+            pull_certs || true
+        fi
+        cert_after="missing"
+        if [[ -f "/certs/$DOMAIN/fullchain.pem" ]]; then
+            cert_after=$(sha256sum "/certs/$DOMAIN/fullchain.pem" 2>/dev/null) || cert_after=""
+        fi
+        if [[ -n "$cert_before" && -n "$cert_after" && "$cert_before" != "$cert_after" ]]; then
             nginx -s reload 2>/dev/null && log_info "Nginx reloaded" || true
         fi
     done
