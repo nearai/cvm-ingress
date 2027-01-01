@@ -18,5 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run lock tests
+        run: ./tests/test-lock.sh
+
       - name: Run config/header tests
         run: ./tests/test-headers.sh
