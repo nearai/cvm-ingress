@@ -16,7 +16,8 @@ acquire_lock() {
             timestamp=$(python3 -c "import json,sys; print(json.load(open('$lock_file'))['timestamp'])" 2>/dev/null)
             rm -f "$lock_file"
 
-            if [[ -n "$timestamp" ]]; then
+            # A lock without a plain epoch timestamp is treated as no lock.
+            if [[ "$timestamp" =~ ^[1-9][0-9]{0,11}$ ]]; then
                 local age=$(( now - timestamp ))
                 if [[ "$age" -lt "$LOCK_TTL" && "$holder" != "$HOSTNAME" ]]; then
                     log_warn "Lock held by $holder (age: ${age}s), skipping this cycle"
